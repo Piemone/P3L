@@ -1,0 +1,44 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Helper: cek apakah user punya role tertentu ───
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isOwner() {
+      return request.auth != null && getUserRole() == "owner";
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // ─── Collection: users ───
+    // Semua user yang login bisa baca dokumen sendiri (untuk cek role).
+    // Hanya owner yang bisa create/update/delete user lain.
+    match /users/{userId} {
+      allow read: if isAuthenticated() && request.auth.uid == userId;
+      allow create, update, delete: if isOwner();
+    }
+
+    // ─── Collection: transactions ───
+    // Semua user yang login bisa membaca & membuat transaksi (kasir perlu ini).
+    // Hanya owner yang bisa update & delete transaksi.
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isOwner();
+    }
+
+    // ─── Collection: menus ───
+    // Semua user yang login bisa membaca menu.
+    // Hanya owner yang bisa create, update, & delete menu.
+    match /menus/{menuId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isOwner();
+    }
+  }
+}
